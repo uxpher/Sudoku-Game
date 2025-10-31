@@ -7,7 +7,8 @@
 #include <cstring>
 
 
-class SudokuGame {
+class SudokuGame 
+{
 private:
     int board[9][9];          // 当前游戏面板
     int solution[9][9];       // 完整解决方案
@@ -19,27 +20,39 @@ private:
     int mistakes;             // 已错误的次数
     const int MAX_MISTAKES = 5; // 最大允许错误次数
     IMAGE* buffer;            // 双缓冲图像指针
+    // 游戏状态和难度选择
+    enum GameState { START_MENU, PLAYING, GAME_OVER };
+    GameState currentState;
+    int menuSelection; // 0=简单, 1=中等, 2=困难, 3=退出
+    int currentDifficulty; // 当前难度
 
     // 检查数字在行中是否有效
-    bool isValidInRow(int row, int num) {
-        for (int col = 0; col < 9; col++) {
+    bool isValidInRow(int row, int num) 
+    {
+        for (int col = 0; col < 9; col++) 
+        {
             if (board[row][col] == num) return false;
         }
         return true;
     }
 
     // 检查数字在列中是否有效
-    bool isValidInCol(int col, int num) {
-        for (int row = 0; row < 9; row++) {
+    bool isValidInCol(int col, int num) 
+    {
+        for (int row = 0; row < 9; row++) 
+        {
             if (board[row][col] == num) return false;
         }
         return true;
     }
 
     // 检查数字在3x3宫格中是否有效
-    bool isValidInBox(int startRow, int startCol, int num) {
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 3; col++) {
+    bool isValidInBox(int startRow, int startCol, int num) 
+    {
+        for (int row = 0; row < 3; row++) 
+        {
+            for (int col = 0; col < 3; col++) 
+            {
                 if (board[row + startRow][col + startCol] == num) return false;
             }
         }
@@ -47,9 +60,12 @@ private:
     }
 
     // 查找空位置
-    bool findEmptyLocation(int& row, int& col) {
-        for (row = 0; row < 9; row++) {
-            for (col = 0; col < 9; col++) {
+    bool findEmptyLocation(int& row, int& col) 
+    {
+        for (row = 0; row < 9; row++) 
+        {
+            for (col = 0; col < 9; col++) 
+            {
                 if (board[row][col] == 0) return true;
             }
         }
@@ -79,10 +95,16 @@ private:
 
     bool isKeyPressed(int virtualKey);
 
+    // 新增：绘制开始菜单
+    void drawStartMenu();
+
+    // 新增：处理开始菜单输入
+    void handleMenuInput(int key);
 public:
     SudokuGame();
     // 析构
-    ~SudokuGame() {
+    ~SudokuGame() 
+    {
         // 清理资源占用
         delete buffer;
         closegraph();
@@ -95,11 +117,13 @@ public:
     void generateNewGame(int difficulty);
 
     // 鼠标点击
-    void handleClick(int x, int y) {
-        if (gameOver) return;
+    void handleClick(int x, int y) 
+    {
+        if (gameOver || currentState != PLAYING) return;
 
         // 检查点击是否在棋盘范围内
-        if (x >= 50 && x <= 500 && y >= 100 && y <= 550) {
+        if (x >= 50 && x <= 500 && y >= 100 && y <= 550) 
+        {
             selectedX = (x - 50) / 50;
             selectedY = (y - 100) / 50;
         }
