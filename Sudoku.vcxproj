@@ -125,10 +125,12 @@
   <ItemGroup>
     <ClCompile Include="main.cpp" />
     <ClCompile Include="sudoGame.cpp" />
+    <ClCompile Include="texture.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="showWindows.h" />
     <ClInclude Include="sudoGame.h" />
+    <ClInclude Include="texture.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

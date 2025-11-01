@@ -5,8 +5,9 @@
 #include <algorithm>
 #include <ctime>
 #include <cstring>
+#include "texture.h"
 
-
+using namespace std;
 class SudokuGame 
 {
 private:
@@ -19,7 +20,15 @@ private:
 	bool isWin;               // 是否成功
     int mistakes;             // 已错误的次数
     const int MAX_MISTAKES = 5; // 最大允许错误次数
+    const int MAX_HINTS = 3;
     IMAGE* buffer;            // 双缓冲图像指针
+	Texture tex;            // 贴图工具
+    bool hintUsed[9][9]; //已标记
+    int hintCount;  //初始化提示次数
+    bool hKeyPressed = false;
+    // 初始化提示文字显示状态
+    bool showHintEmptyText = false;  // 默认不显示
+    int hintEmptyTextTime = 0;      // 初始时间为0
     // 游戏状态和难度选择
     enum GameState { START_MENU, PLAYING, GAME_OVER };
     GameState currentState;
@@ -100,8 +109,12 @@ private:
 
     // 新增：处理开始菜单输入
     void handleMenuInput(int key);
+
+    // 生成一个有效的提示（返回是否成功）
+    bool generateHint();
+    
 public:
-    SudokuGame();
+    SudokuGame(Texture tex);
     // 析构
     ~SudokuGame() 
     {

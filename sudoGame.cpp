@@ -1,5 +1,7 @@
 ﻿#include "sudoGame.h"
 #include "showWindows.h"
+#include "texture.h"
+
 bool SudokuGame::isValidPlacement(int row, int col, int num) 
 {
     return board[row][col] == 0 &&
@@ -133,12 +135,12 @@ bool SudokuGame::isKeyPressed(int virtualKey)
     return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
 }
 
-SudokuGame::SudokuGame() 
+SudokuGame::SudokuGame(Texture text) 
 {
     // 初始化图形窗口
     initgraph(800, 600);
     SetWindowText(GetHWnd(), "数独游戏");
-
+	tex=text; // 贴图工具
     // 创建缓冲图像
     buffer = new IMAGE(800, 600);
     // 初始化游戏状态
@@ -148,6 +150,13 @@ SudokuGame::SudokuGame()
     mistakes = 0;
     gameOver = false;
     currentDifficulty = 2; // 默认中等难度
+    hintCount = MAX_HINTS;  //初始化提示次数
+    memset(hintUsed, 0, sizeof(hintUsed));  //初始化提示标记
+    hKeyPressed = false;
+
+    // 初始化提示文字显示状态
+    showHintEmptyText = false;  // 默认不显示
+    hintEmptyTextTime = 0;      // 初始时间为0
 
     // 设置随机数种子
     srand(static_cast<unsigned int>(time(NULL)));
@@ -188,11 +197,6 @@ void SudokuGame::drawBoard()
     char mistakesText[50];
     sprintf_s(mistakesText, "错误: %d/%d", mistakes, MAX_MISTAKES - 1);
     outtextxy(600, 30, mistakesText);
-
-    // 操作说明
-    settextcolor(BLACK);
-    settextstyle(14, 0, _T("宋体"));
-    outtextxy(50, 500, _T("操作说明: 点击选择格子, 按1-9输入数字, 按0清除, 按R重新开始"));
 
     // 棋盘背景
     setfillcolor(WHITE);
@@ -268,8 +272,39 @@ void SudokuGame::drawBoard()
     }
     setlinestyle(PS_SOLID, 1);
 
+    // 绘制提示次数（右上角）
+    settextcolor(BLACK);
+    settextstyle(20, 0, _T("宋体"));
+    char hintStr[50];
+    sprintf_s(hintStr, "剩余提示: %d/%d", hintCount, MAX_HINTS);
+    outtextxy(600, 80, hintStr);  // 位置：x=600, y=50
+
+    // 操作说明
+    settextcolor(BLACK);
+    settextstyle(14, 0, _T("宋体"));
+    outtextxy(50, 560, _T("操作说明: 点击选择格子, 按1-9输入数字, 按0清除, 按R重新开始，按H提示"));
+
+    // 贴图 圆头耄耋 2025/11/1
+    if (mistakes >= 4) 
+    {
+        tex.load("hachimi\\haqi.jpg");
+        tex.draw(600, 400);
+    }
+    else if (mistakes < 4 && mistakes>1)
+    {
+        tex.load("hachimi\\mild.jpg");
+        tex.draw(600, 400);
+    }
+    else
+    {
+        tex.load("hachimi\\happy.jpg");
+		tex.draw(600, 400);
+    }
+
+
     // 游戏结束 显示
-    if (gameOver) {
+    if (gameOver) 
+    {
         if (mistakes >= MAX_MISTAKES) 
         {
             isWin = false;
@@ -277,6 +312,23 @@ void SudokuGame::drawBoard()
         else 
         {
             isWin = true;
+        }
+    }
+
+    // 绘制"提示次数已用完"文字（显示5秒）
+    if (showHintEmptyText)
+    {
+        // 计算当前时间与开始显示时间的差值（毫秒）
+        DWORD currentTime = GetTickCount();
+        if (currentTime - hintEmptyTextTime <= 5000)  // 5000毫秒=5秒
+        {
+            settextcolor(RED);          // 红色文字醒目
+            settextstyle(16, 0, _T("宋体"));  // 字体稍大
+            outtextxy(50, 530, _T("提示次数已用完！"));  // 位置在操作说明上方
+        }
+        else
+        {
+            showHintEmptyText = false;  // 超过5秒，隐藏提示文字
         }
     }
 
@@ -294,6 +346,13 @@ void SudokuGame::generateNewGame(int difficulty)
     gameOver = false;
     isWin = false;
     currentDifficulty = difficulty;
+    //重置提示状态
+    hintCount = MAX_HINTS;
+    memset(hintUsed, 0, sizeof(hintUsed));
+
+    // 立即隐藏提示文字
+    showHintEmptyText = false;  // 强制不显示提示文字
+    hintEmptyTextTime = 0;      // 重置时间标记
 }
 
 void SudokuGame::handleKey(int key) 
@@ -331,8 +390,30 @@ void SudokuGame::handleKey(int key)
             board[selectedY][selectedX] = 0;
         }
     }
-
+    if (key == 'H' || key == 'h')
+    {
+        bool hintSuccess = generateHint();
+        // 若提示失败（次数用完或无格子可提示）
+        if (!hintSuccess)
+        {
+            showHintEmptyText = true;  // 标记需要显示提示文字
+            hintEmptyTextTime = GetTickCount();  // 记录开始显示的时间（毫秒）
+        }
+        return;
+    }
+    
     // 处理功能键
+    if (key == 'H' || key == 'h')
+    {
+        bool hintSuccess = generateHint();
+        // 若提示失败（次数用完或无格子可提示）
+        if (!hintSuccess)
+        {
+            showHintEmptyText = true;  // 标记需要显示提示文字
+            hintEmptyTextTime = GetTickCount();  // 记录开始显示的时间（毫秒）
+        }
+        return;
+    }
     switch (key) 
     {
     case 'r':
@@ -413,6 +494,13 @@ void SudokuGame::run()
             }
 
             // 检查功能键
+            
+            bool currentHState = isKeyPressed('H') || isKeyPressed('h');
+            if (currentHState && !hKeyPressed)  // 仅在按键从"未按"到"按下"时触发
+            {
+                handleKey('h');
+            }
+            hKeyPressed = currentHState;  // 更新状态
             if (isKeyPressed('R')) handleKey('r');
             if (isKeyPressed('S')) handleKey('s');
             if (isKeyPressed(VK_ESCAPE)) handleKey(VK_ESCAPE);
@@ -453,7 +541,7 @@ void SudokuGame::drawStartMenu()
     // 绘制副标题
     settextcolor(RGB(200, 200, 255));
     settextstyle(24, 0, _T("宋体"));
-    outtextxy(350, 180, _T("Sudoku"));
+    outtextxy(300, 180, _T("Sudoku: 别让耄耋哈气哟"));
 
     // 绘制难度选择标题
     settextcolor(WHITE);
@@ -554,6 +642,11 @@ void SudokuGame::drawStartMenu()
     settextstyle(16, 0, _T("宋体"));
     outtextxy(280, 575, _T("使用 ↑↓ 键选择，Enter 键确认"));
 
+    // 绘制耄耋
+	tex.load("hachimi\\maodie.jpg");
+	tex.draw(600,243);
+
+	// 切换回屏幕并一次性显示
     SetWorkingImage(NULL);
     putimage(0, 0, buffer);
 }
@@ -599,4 +692,39 @@ void SudokuGame::handleMenuInput(int key)
         exit(0);
         break;
     }
+}
+
+bool SudokuGame::generateHint()
+{
+    if (hintCount <= 0) return false; // 无剩余提示次数
+
+    // 收集所有未填写且未提示过的空白格子
+    vector<pair<int, int>> emptyCells;
+    for (int i = 0; i < 9; i++) {
+        for (int j = 0; j < 9; j++) {
+            if (board[i][j] == 0 && !fixed[i][j] && !hintUsed[i][j]) {
+                emptyCells.push_back(std::make_pair(i, j));
+            }
+        }
+    }
+
+    if (emptyCells.empty()) return false; // 没有可提示的格子
+
+    // 随机选择一个格子作为提示
+    int randomIdx = rand() % emptyCells.size();
+    int row = emptyCells[randomIdx].first;
+    int col = emptyCells[randomIdx].second;
+
+    // 显示提示（填充正确答案）
+    board[row][col] = solution[row][col];
+    hintUsed[row][col] = true; // 标记为已提示
+    hintCount--;               // 减少提示次数
+
+    // 检查游戏是否完成（提示可能直接导致完成）
+    if (checkGameComplete()) {
+        gameOver = true;
+        isWin = true;
+    }
+
+    return true;
 }
